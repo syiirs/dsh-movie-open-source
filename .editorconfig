@@ -1,0 +1,18 @@
+# 统一缩进与换行，避免 PowerShell 5.1 按 ANSI 读中文 .ps1 时的乱码/BOM 事故
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.ps1]
+# PowerShell 5.1 读无 BOM 的 UTF-8 会按 ANSI 解码，中文变乱码并可能报 UnexpectedToken
+charset = utf-8-bom
+end_of_line = crlf
+
+[*.md]
+trim_trailing_whitespace = false

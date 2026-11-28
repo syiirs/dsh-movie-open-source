@@ -1,0 +1,56 @@
+[
+  {
+    "Title": "星港来信",
+    "Key": "星港来信",
+    "DavPath": "baidu/video/星港来信",
+    "NetdiskName": "星港来信",
+    "SizeGB": 1.25,
+    "Source": "fixture",
+    "Updated": "2026-01-01T00:00:00Z"
+  },
+  {
+    "Title": "雨城往事",
+    "Key": "雨城往事",
+    "DavPath": "baidu/video/雨城往事",
+    "NetdiskName": "雨城往事",
+    "SizeGB": 3.75,
+    "Source": "fixture",
+    "Updated": "2026-01-01T00:00:00Z"
+  },
+  {
+    "Title": "雾岛地图",
+    "Key": "雾岛地图",
+    "DavPath": "baidu/video/雾岛地图",
+    "NetdiskName": "雾岛地图",
+    "SizeGB": 3.75,
+    "Source": "fixture",
+    "Updated": "2026-01-01T00:00:00Z"
+  },
+  {
+    "Title": "午夜花园",
+    "Key": "午夜花园",
+    "DavPath": "baidu/video/午夜花园",
+    "NetdiskName": "午夜花园",
+    "SizeGB": 2.5,
+    "Source": "fixture",
+    "Updated": "2026-01-01T00:00:00Z"
+  },
+  {
+    "Title": "远山清晨",
+    "Key": "远山清晨",
+    "DavPath": "quark/影片/远山清晨",
+    "NetdiskName": "远山清晨",
+    "SizeGB": 1.25,
+    "Source": "fixture",
+    "Updated": "2026-01-01T00:00:00Z"
+  },
+  {
+    "Title": "【夹具】混合目录",
+    "Key": "【夹具】混合目录",
+    "DavPath": "baidu/video/【夹具】混合目录 剧集+剧场版",
+    "NetdiskName": "【夹具】混合目录 剧集+剧场版",
+    "SizeGB": 3.75,
+    "Source": "fixture",
+    "Updated": "2026-01-01T00:00:00Z"
+  }
+]

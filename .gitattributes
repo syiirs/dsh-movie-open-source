@@ -1,0 +1,25 @@
+# 换行统一（D3）：仓库里一律 LF，检出也不做 CRLF 转换，避免 diff 全是行尾噪音。
+# 注意：.ps1 必须带 UTF-8 BOM（PowerShell 5.1 才会按 UTF-8 读中文），
+# BOM 是文件内容的一部分，与这里的 eol 设置无关，`eol` 只改行尾、不碰 BOM。
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.sh text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.mp4 binary
+*.mkv binary
+*.zip binary
+*.7z binary
+*.db binary
+*.sqlite binary

@@ -1,0 +1,84 @@
+[
+  {
+    "id": "catalog-harbour",
+    "title": "星港来信",
+    "kind": "电影",
+    "year": 2024,
+    "region": "示例",
+    "score": 7.5,
+    "genres": [
+      "剧情"
+    ],
+    "intro": "此影片、文件路径和播放信息均为测试夹具。"
+  },
+  {
+    "id": "catalog-rain",
+    "title": "雨城往事",
+    "kind": "剧集",
+    "year": 2024,
+    "region": "示例",
+    "score": 7.5,
+    "genres": [
+      "剧情"
+    ],
+    "intro": "此影片、文件路径和播放信息均为测试夹具。"
+  },
+  {
+    "id": "catalog-map",
+    "title": "雾岛地图",
+    "kind": "电影",
+    "year": 2024,
+    "region": "示例",
+    "score": 7.5,
+    "genres": [
+      "剧情"
+    ],
+    "intro": "此影片、文件路径和播放信息均为测试夹具。"
+  },
+  {
+    "id": "catalog-garden",
+    "title": "午夜花园",
+    "kind": "剧集",
+    "year": 2024,
+    "region": "示例",
+    "score": 7.5,
+    "genres": [
+      "剧情"
+    ],
+    "intro": "此影片、文件路径和播放信息均为测试夹具。"
+  },
+  {
+    "id": "catalog-morning",
+    "title": "远山清晨",
+    "kind": "电影",
+    "year": 2024,
+    "region": "示例",
+    "score": 7.5,
+    "genres": [
+      "剧情"
+    ],
+    "intro": "此影片、文件路径和播放信息均为测试夹具。"
+  },
+  {
+    "id": "catalog-mixed",
+    "title": "【夹具】混合目录",
+    "kind": "剧集",
+    "year": 2024,
+    "region": "示例",
+    "score": 7.5,
+    "genres": [
+      "剧情"
+    ],
+    "intro": "此影片、文件路径和播放信息均为测试夹具。"
+  },
+  {
+    "id": "catalog-only",
+    "title": "仅目录示例",
+    "kind": "电影",
+    "year": 2024,
+    "score": 8,
+    "genres": [
+      "剧情"
+    ]
+  }
+]

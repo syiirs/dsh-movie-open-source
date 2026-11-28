@@ -1,0 +1,478 @@
+[
+  {
+    "id": "harbour",
+    "dav": "baidu/video/星港来信",
+    "title": "星港来信",
+    "kind": "电影",
+    "year": 2024,
+    "score": 7.5,
+    "region": "示例",
+    "overview": "此影片、文件路径和播放信息均为测试夹具。",
+    "genres": [
+      "剧情"
+    ],
+    "files": [
+      {
+        "n": "harbour.mp4",
+        "path": "baidu/video/星港来信/harbour.mp4",
+        "p": "baidu/video/星港来信/harbour.mp4",
+        "s": 1.25,
+        "ep": 0,
+        "sea": 0
+      }
+    ],
+    "groups": [
+      {
+        "type": "part",
+        "no": 1,
+        "label": "星港来信",
+        "title": "星港来信",
+        "count": 1,
+        "files": [
+          {
+            "n": "harbour.mp4",
+            "path": "baidu/video/星港来信/harbour.mp4",
+            "p": "baidu/video/星港来信/harbour.mp4",
+            "s": 1.25,
+            "ep": 0,
+            "sea": 0
+          }
+        ],
+        "meta": {
+          "title": "星港来信",
+          "kind": "电影",
+          "year": 2024
+        }
+      }
+    ],
+    "sizeGB": 1.25,
+    "updatedAt": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "rain",
+    "dav": "baidu/video/雨城往事",
+    "title": "雨城往事",
+    "kind": "剧集",
+    "year": 2024,
+    "score": 7.5,
+    "region": "示例",
+    "overview": "此影片、文件路径和播放信息均为测试夹具。",
+    "genres": [
+      "剧情"
+    ],
+    "files": [
+      {
+        "n": "S01E01.mp4",
+        "path": "baidu/video/雨城往事/S01E01.mp4",
+        "p": "baidu/video/雨城往事/S01E01.mp4",
+        "s": 1.25,
+        "ep": 1,
+        "sea": 1
+      },
+      {
+        "n": "S01E02.mp4",
+        "path": "baidu/video/雨城往事/S01E02.mp4",
+        "p": "baidu/video/雨城往事/S01E02.mp4",
+        "s": 1.25,
+        "ep": 2,
+        "sea": 1
+      },
+      {
+        "n": "S02E01.mp4",
+        "path": "baidu/video/雨城往事/S02E01.mp4",
+        "p": "baidu/video/雨城往事/S02E01.mp4",
+        "s": 1.25,
+        "ep": 1,
+        "sea": 2
+      }
+    ],
+    "groups": [
+      {
+        "type": "season",
+        "no": 1,
+        "label": "第1季",
+        "title": "第1季",
+        "count": 2,
+        "files": [
+          {
+            "n": "S01E01.mp4",
+            "path": "baidu/video/雨城往事/S01E01.mp4",
+            "p": "baidu/video/雨城往事/S01E01.mp4",
+            "s": 1.25,
+            "ep": 1,
+            "sea": 1
+          },
+          {
+            "n": "S01E02.mp4",
+            "path": "baidu/video/雨城往事/S01E02.mp4",
+            "p": "baidu/video/雨城往事/S01E02.mp4",
+            "s": 1.25,
+            "ep": 2,
+            "sea": 1
+          }
+        ],
+        "meta": {
+          "title": "第1季",
+          "kind": "剧集",
+          "year": 2024
+        }
+      },
+      {
+        "type": "season",
+        "no": 2,
+        "label": "第2季",
+        "title": "第2季",
+        "count": 1,
+        "files": [
+          {
+            "n": "S02E01.mp4",
+            "path": "baidu/video/雨城往事/S02E01.mp4",
+            "p": "baidu/video/雨城往事/S02E01.mp4",
+            "s": 1.25,
+            "ep": 1,
+            "sea": 2
+          }
+        ],
+        "meta": {
+          "title": "第2季",
+          "kind": "剧集",
+          "year": 2024
+        }
+      }
+    ],
+    "sizeGB": 3.75,
+    "updatedAt": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "map",
+    "dav": "baidu/video/雾岛地图",
+    "title": "雾岛地图",
+    "kind": "电影",
+    "year": 2024,
+    "score": 7.5,
+    "region": "示例",
+    "overview": "此影片、文件路径和播放信息均为测试夹具。",
+    "genres": [
+      "剧情"
+    ],
+    "files": [
+      {
+        "n": "map-1.mp4",
+        "path": "baidu/video/雾岛地图/map-1.mp4",
+        "p": "baidu/video/雾岛地图/map-1.mp4",
+        "s": 1.25,
+        "ep": 0,
+        "sea": 0
+      },
+      {
+        "n": "map-2.mp4",
+        "path": "baidu/video/雾岛地图/map-2.mp4",
+        "p": "baidu/video/雾岛地图/map-2.mp4",
+        "s": 1.25,
+        "ep": 0,
+        "sea": 0
+      },
+      {
+        "n": "map-special.mp4",
+        "path": "baidu/video/雾岛地图/map-special.mp4",
+        "p": "baidu/video/雾岛地图/map-special.mp4",
+        "s": 1.25,
+        "ep": 0,
+        "sea": 0
+      }
+    ],
+    "groups": [
+      {
+        "type": "part",
+        "no": 1,
+        "label": "雾岛地图",
+        "title": "雾岛地图",
+        "count": 1,
+        "files": [
+          {
+            "n": "map-1.mp4",
+            "path": "baidu/video/雾岛地图/map-1.mp4",
+            "p": "baidu/video/雾岛地图/map-1.mp4",
+            "s": 1.25,
+            "ep": 0,
+            "sea": 0
+          }
+        ],
+        "meta": {
+          "title": "雾岛地图",
+          "kind": "电影",
+          "year": 2024
+        }
+      },
+      {
+        "type": "part",
+        "no": 2,
+        "label": "雾岛地图2",
+        "title": "雾岛地图2",
+        "count": 1,
+        "files": [
+          {
+            "n": "map-2.mp4",
+            "path": "baidu/video/雾岛地图/map-2.mp4",
+            "p": "baidu/video/雾岛地图/map-2.mp4",
+            "s": 1.25,
+            "ep": 0,
+            "sea": 0
+          }
+        ],
+        "meta": {
+          "title": "雾岛地图2",
+          "kind": "电影",
+          "year": 2024
+        }
+      },
+      {
+        "type": "special",
+        "no": 1,
+        "label": "雾岛地图前传",
+        "title": "雾岛地图前传",
+        "count": 1,
+        "files": [
+          {
+            "n": "map-special.mp4",
+            "path": "baidu/video/雾岛地图/map-special.mp4",
+            "p": "baidu/video/雾岛地图/map-special.mp4",
+            "s": 1.25,
+            "ep": 0,
+            "sea": 0
+          }
+        ],
+        "meta": {
+          "title": "雾岛地图前传",
+          "kind": "电影",
+          "year": 2024
+        }
+      }
+    ],
+    "sizeGB": 3.75,
+    "updatedAt": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "garden",
+    "dav": "baidu/video/午夜花园",
+    "title": "午夜花园",
+    "kind": "剧集",
+    "year": 2024,
+    "score": 7.5,
+    "region": "示例",
+    "overview": "此影片、文件路径和播放信息均为测试夹具。",
+    "genres": [
+      "剧情"
+    ],
+    "files": [
+      {
+        "n": "S01E01.mp4",
+        "path": "baidu/video/午夜花园/S01E01.mp4",
+        "p": "baidu/video/午夜花园/S01E01.mp4",
+        "s": 1.25,
+        "ep": 1,
+        "sea": 1
+      },
+      {
+        "n": "special.mp4",
+        "path": "baidu/video/午夜花园/special.mp4",
+        "p": "baidu/video/午夜花园/special.mp4",
+        "s": 1.25,
+        "ep": 0,
+        "sea": 0
+      }
+    ],
+    "groups": [
+      {
+        "type": "season",
+        "no": 1,
+        "label": "第1季",
+        "title": "第1季",
+        "count": 1,
+        "files": [
+          {
+            "n": "S01E01.mp4",
+            "path": "baidu/video/午夜花园/S01E01.mp4",
+            "p": "baidu/video/午夜花园/S01E01.mp4",
+            "s": 1.25,
+            "ep": 1,
+            "sea": 1
+          }
+        ],
+        "meta": {
+          "title": "第1季",
+          "kind": "剧集",
+          "year": 2024
+        }
+      },
+      {
+        "type": "special",
+        "no": 1,
+        "label": "午夜花园番外",
+        "title": "午夜花园番外",
+        "count": 1,
+        "files": [
+          {
+            "n": "special.mp4",
+            "path": "baidu/video/午夜花园/special.mp4",
+            "p": "baidu/video/午夜花园/special.mp4",
+            "s": 1.25,
+            "ep": 0,
+            "sea": 0
+          }
+        ],
+        "meta": {
+          "title": "午夜花园番外",
+          "kind": "电影",
+          "year": 2024
+        }
+      }
+    ],
+    "sizeGB": 2.5,
+    "updatedAt": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "morning",
+    "dav": "quark/影片/远山清晨",
+    "title": "远山清晨",
+    "kind": "电影",
+    "year": 2024,
+    "score": 7.5,
+    "region": "示例",
+    "overview": "此影片、文件路径和播放信息均为测试夹具。",
+    "genres": [
+      "剧情"
+    ],
+    "files": [
+      {
+        "n": "morning.mp4",
+        "path": "quark/影片/远山清晨/morning.mp4",
+        "p": "quark/影片/远山清晨/morning.mp4",
+        "s": 1.25,
+        "ep": 0,
+        "sea": 0
+      }
+    ],
+    "groups": [
+      {
+        "type": "part",
+        "no": 1,
+        "label": "远山清晨",
+        "title": "远山清晨",
+        "count": 1,
+        "files": [
+          {
+            "n": "morning.mp4",
+            "path": "quark/影片/远山清晨/morning.mp4",
+            "p": "quark/影片/远山清晨/morning.mp4",
+            "s": 1.25,
+            "ep": 0,
+            "sea": 0
+          }
+        ],
+        "meta": {
+          "title": "远山清晨",
+          "kind": "电影",
+          "year": 2024
+        }
+      }
+    ],
+    "sizeGB": 1.25,
+    "updatedAt": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "mixed",
+    "dav": "baidu/video/【夹具】混合目录 剧集+剧场版",
+    "title": "【夹具】混合目录",
+    "kind": "剧集",
+    "year": 2024,
+    "score": 7.5,
+    "region": "示例",
+    "overview": "此影片、文件路径和播放信息均为测试夹具。",
+    "genres": [
+      "剧情"
+    ],
+    "files": [
+      {
+        "n": "S01E01.mp4",
+        "path": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E01.mp4",
+        "p": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E01.mp4",
+        "s": 1.25,
+        "ep": 1,
+        "sea": 1
+      },
+      {
+        "n": "S01E02.mp4",
+        "path": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E02.mp4",
+        "p": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E02.mp4",
+        "s": 1.25,
+        "ep": 2,
+        "sea": 1
+      },
+      {
+        "n": "fixture-movie.mp4",
+        "path": "baidu/video/【夹具】混合目录 剧集+剧场版/fixture-movie.mp4",
+        "p": "baidu/video/【夹具】混合目录 剧集+剧场版/fixture-movie.mp4",
+        "s": 1.25,
+        "ep": 0,
+        "sea": 0
+      }
+    ],
+    "groups": [
+      {
+        "type": "season",
+        "no": 1,
+        "label": "第1季",
+        "title": "第1季",
+        "count": 2,
+        "files": [
+          {
+            "n": "S01E01.mp4",
+            "path": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E01.mp4",
+            "p": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E01.mp4",
+            "s": 1.25,
+            "ep": 1,
+            "sea": 1
+          },
+          {
+            "n": "S01E02.mp4",
+            "path": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E02.mp4",
+            "p": "baidu/video/【夹具】混合目录 剧集+剧场版/S01E02.mp4",
+            "s": 1.25,
+            "ep": 2,
+            "sea": 1
+          }
+        ],
+        "meta": {
+          "title": "第1季",
+          "kind": "剧集",
+          "year": 2024
+        }
+      },
+      {
+        "type": "part",
+        "no": 1,
+        "label": "【夹具】剧场版",
+        "title": "【夹具】剧场版",
+        "count": 1,
+        "files": [
+          {
+            "n": "fixture-movie.mp4",
+            "path": "baidu/video/【夹具】混合目录 剧集+剧场版/fixture-movie.mp4",
+            "p": "baidu/video/【夹具】混合目录 剧集+剧场版/fixture-movie.mp4",
+            "s": 1.25,
+            "ep": 0,
+            "sea": 0
+          }
+        ],
+        "meta": {
+          "title": "【夹具】剧场版",
+          "kind": "电影",
+          "year": 2024
+        }
+      }
+    ],
+    "sizeGB": 3.75,
+    "updatedAt": "2026-01-01T00:00:00Z"
+  }
+]

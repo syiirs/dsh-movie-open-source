@@ -1,0 +1,35 @@
+{
+  "name": "dsh-movie",
+  "private": true,
+  "version": "0.0.2",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "npm -w packages/shared run typecheck && npm -w apps/server run typecheck && npm -w apps/web run typecheck",
+    "build:web": "npm -w apps/web run build",
+    "start:server": "npm -w apps/server run start",
+    "dev:web": "npm -w apps/web run dev",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "data:scan": "node --experimental-strip-types --no-warnings apps/server/src/tools/scan-cli.ts",
+    "data:scan:verify": "node --experimental-strip-types --no-warnings apps/server/src/tools/scan-cli.ts --conc 8 --verify",
+    "data:rebuild": "node --experimental-strip-types --no-warnings apps/server/src/tools/rebuild.ts",
+    "data:enrich": "node --experimental-strip-types --no-warnings apps/server/src/tools/enrich-cli.ts",
+    "data:enrich:verify": "node --experimental-strip-types --no-warnings apps/server/src/tools/enrich-cli.ts --verify",
+    "data:transfer": "node --experimental-strip-types --no-warnings apps/server/src/tools/transfer-cli.ts",
+    "data:progress": "node --experimental-strip-types --no-warnings apps/server/src/tools/progress-cli.ts",
+    "data:merge-all": "node --experimental-strip-types --no-warnings apps/server/src/tools/merge-all.ts",
+    "test:e2e": "node e2e/smoke.mjs",
+    "data:refresh": "node --experimental-strip-types --no-warnings apps/server/src/tools/refresh-cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "vitest": "^5.1.0"
+  }
+}

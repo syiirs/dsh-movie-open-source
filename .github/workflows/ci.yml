@@ -1,0 +1,34 @@
+name: ci
+
+# 五道闸门里能在干净机器上跑的三道：BOM 检查 → typecheck → vitest → vite build。
+# reconcile / migrate 依赖本机 data/（不进 git），CI 上跳过，靠本地 build.ps1 跑全五道。
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  gates:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # 下限版本：engines 声明 >=22，实跑 26
+          cache: npm
+
+      - run: npm ci
+
+      - name: .ps1 BOM 检查
+        run: node scripts/check-bom.mjs
+
+      - name: gate 1 typecheck
+        run: npm run typecheck
+
+      - name: gate 4 vitest
+        run: npx vitest run
+
+      - name: gate 5 vite build（单文件）
+        run: npm run build:web
