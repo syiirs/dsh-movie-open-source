@@ -145,10 +145,17 @@ class _MatchDialogState extends State<MatchDialog> {
 }
 
 class TransferDialog extends StatefulWidget {
-  const TransferDialog(this.app, this.title, {this.source = '', super.key});
+  const TransferDialog(
+    this.app,
+    this.title, {
+    this.source = '',
+    this.missing,
+    super.key,
+  });
   final AppController app;
   final MediaTitle title;
   final String source;
+  final MissingEpisodes? missing;
   @override
   State<TransferDialog> createState() => _TransferDialogState();
 }
@@ -157,6 +164,7 @@ class _TransferDialogState extends State<TransferDialog> {
   late final url = TextEditingController(text: widget.source);
   final code = TextEditingController();
   TransferPreview? _preview;
+  final _folders = <(SharePlan, String)>[];
   final _selected = <ShareEntry>{};
   bool _busy = false;
   String? _status;
@@ -173,10 +181,12 @@ class _TransferDialogState extends State<TransferDialog> {
           widget.title,
           url.text,
           code.text,
+          missing: widget.missing,
         );
         if (mounted) {
           _preview = prepared;
-          _selected.addAll(prepared.files);
+          _folders.add((prepared.plan, '分享根目录'));
+          _selectCandidates();
         } else {
           prepared.close();
         }
@@ -184,6 +194,7 @@ class _TransferDialogState extends State<TransferDialog> {
         final done = await widget.app.finishTransfer(
           previous,
           _selected.toList(),
+          source: _folders.last.$1,
         );
         if (!mounted) return;
         if (done) {
@@ -191,6 +202,46 @@ class _TransferDialogState extends State<TransferDialog> {
           return;
         }
         _status = '等待网盘同步。可以再次核对目录，客户端会先检查上次任务。';
+      }
+    } on Object catch (error) {
+      if (mounted) _status = error.toString();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _selectCandidates() {
+    final gap = widget.missing;
+    final entries = _folders.last.$1.files;
+    if (gap == null) {
+      _selected
+        ..clear()
+        ..addAll(entries);
+      return;
+    }
+    final perEpisode = <int, ShareEntry>{};
+    for (final entry in entries) {
+      if (gap.match(entry) case final episode?) {
+        perEpisode.putIfAbsent(episode, () => entry);
+      }
+    }
+    _selected
+      ..clear()
+      ..addAll(perEpisode.values);
+  }
+
+  Future<void> _openFolder(ShareEntry folder) async {
+    final open = _folders.last.$1.open;
+    if (open == null) return;
+    setState(() {
+      _busy = true;
+      _status = null;
+    });
+    try {
+      final next = await open(folder);
+      if (mounted) {
+        _folders.add((next, folder.name));
+        _selectCandidates();
       }
     } on Object catch (error) {
       if (mounted) _status = error.toString();
@@ -210,6 +261,10 @@ class _TransferDialogState extends State<TransferDialog> {
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
+    final gap = widget.missing;
+    final entries = preview == null
+        ? const <ShareEntry>[]
+        : preview.candidates(_folders.last.$1);
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
@@ -240,34 +295,81 @@ class _TransferDialogState extends State<TransferDialog> {
                 ),
               ] else ...[
                 Text(
-                  '保存到 ${preview.input.provider.label} ${preview.directory}',
+                  '保存到 ${preview.input.provider.label} ${preview.destination}',
                 ),
+                if (gap != null) ...[
+                  Text('第 ${gap.season} 季 · 已选 ${_selected.length} 集'),
+                  if (_folders.length > 1)
+                    TextButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _folders.removeLast();
+                              _status = null;
+                              _selectCandidates();
+                            }),
+                      icon: const Icon(Icons.arrow_back),
+                      label: Text(_folders.last.$2),
+                    ),
+                ],
                 SizedBox(
                   height: 215,
-                  child: ListView(
-                    children: [
-                      for (final file in preview.files)
-                        CheckboxListTile(
-                          title: Text(file.name),
-                          value: _selected.contains(file),
-                          onChanged: _busy
-                              ? null
-                              : (checked) => setState(() {
-                                  if (checked == true) {
-                                    _selected.add(file);
-                                  } else {
-                                    _selected.remove(file);
-                                  }
-                                }),
+                  child: entries.isEmpty
+                      ? const Center(child: Text('此目录没有能确认集号的缺集，请换一个分享链接。'))
+                      : ListView(
+                          children: [
+                            for (final file in entries)
+                              if (gap != null && file.directory)
+                                ListTile(
+                                  leading: const Icon(Icons.folder_outlined),
+                                  title: Text(file.name),
+                                  onTap: _busy ? null : () => _openFolder(file),
+                                )
+                              else
+                                CheckboxListTile(
+                                  title: Text(file.name),
+                                  subtitle: gap == null
+                                      ? null
+                                      : Text('第 ${gap.match(file)} 集'),
+                                  value: _selected.contains(file),
+                                  onChanged: _busy
+                                      ? null
+                                      : (checked) => setState(() {
+                                          if (checked == true) {
+                                            if (gap != null) {
+                                              _selected.removeWhere(
+                                                (entry) =>
+                                                    gap.match(entry) ==
+                                                    gap.match(file),
+                                              );
+                                            }
+                                            _selected.add(file);
+                                          } else {
+                                            _selected.remove(file);
+                                          }
+                                        }),
+                                ),
+                          ],
                         ),
-                    ],
-                  ),
                 ),
               ],
             ],
           ),
         ),
         actions: [
+          if (preview != null)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      preview.close();
+                      _preview = null;
+                      _folders.clear();
+                      _selected.clear();
+                      _status = null;
+                    }),
+              child: const Text('更换链接'),
+            ),
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
             child: const Text('关闭'),

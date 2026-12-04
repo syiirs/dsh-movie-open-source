@@ -9,6 +9,9 @@ import 'package:dsh_movie/library/cloud_metadata.dart';
 import 'package:dsh_movie/library/database.dart';
 import 'package:dsh_movie/library/media.dart';
 import 'package:dsh_movie/library/presentation.dart';
+import 'package:dsh_movie/library/share_gateway.dart';
+import 'package:dsh_movie/library/tmdb.dart';
+import 'package:dsh_movie/library/transfers.dart';
 import 'package:dsh_movie/playback/mpv.dart';
 import 'package:dsh_movie/playback/sidecars.dart';
 import 'package:dsh_movie/runtime/config_archive.dart';
@@ -162,9 +165,178 @@ void main() {
         ),
     ];
     expect(collectionLabel(base, files), '已有 2 集');
-    expect(missingEpisodes(base, files), isNull);
+    expect(
+      seasonCoverage(base, playGroups(base, files).single)?.missing,
+      isNull,
+    );
     expect(collectionLabel(season, files), '2/3 集');
-    expect(missingEpisodes(season, files), [3]);
+    expect(seasonCoverage(season, playGroups(season, files).single)?.missing, [
+      3,
+    ]);
+  });
+
+  test('TMDB 的前季、连载季和待播季各自计算覆盖率', () async {
+    final tmdb = Tmdb(
+      'fixture',
+      client: MockClient((request) async {
+        final body = switch (request.url.path) {
+          '/3/search/tv' => {
+            'results': [
+              {'id': 12, 'name': '测试剧', 'first_air_date': '2024-07-01'},
+            ],
+          },
+          '/3/tv/12' => {
+            'number_of_seasons': 3,
+            'last_episode_to_air': {'season_number': 2, 'episode_number': 2},
+            'seasons': [
+              {'season_number': 0, 'episode_count': 4},
+              {'season_number': 1, 'episode_count': 3},
+              {'season_number': 2, 'episode_count': 4},
+              {'season_number': 3, 'episode_count': 2},
+            ],
+          },
+          _ => throw StateError('请求路径不符 ${request.url.path}'),
+        };
+        return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
+      }),
+    );
+    addTearDown(tmdb.close);
+    final metadata = (await tmdb.detail(
+      const MediaTitle(
+        id: 'multi',
+        title: '测试剧',
+        kind: MediaKind.series,
+        year: 2024,
+      ),
+    ))!;
+    final title = MediaTitle.fromJson(metadata.toJson());
+    expect(title.seasons, {
+      1: (total: 3, aired: 3),
+      2: (total: 4, aired: 2),
+      3: (total: 2, aired: 0),
+    });
+    final files = [
+      for (final episode in [1, 2, 3])
+        _file(CloudProvider.baidu, 'S01E0$episode.mp4', episode),
+      const CloudFile(
+        provider: CloudProvider.quark,
+        path: '/quark/测试剧/S02E02.mp4',
+        group: '/quark/测试剧',
+        title: '测试剧',
+        season: 2,
+        episode: 2,
+      ),
+    ];
+    final parts = playGroups(title, files);
+    expect(parts.map((group) => group.number), [1, 2, 3]);
+    expect(seasonCoverage(title, parts[0])?.label, '全 3 集');
+    expect(seasonCoverage(title, parts[1])?.missing, [1]);
+    expect(seasonCoverage(title, parts[2])?.missing, isNull);
+    expect(collectionLabel(title, files), '4/9 集');
+  });
+
+  test('补全仅转存缺集，目录同步后入库，重复确认不重复提交', () async {
+    final database = LibraryDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final gateway = ShareGateway('fixture=video');
+    addTearDown(gateway.close);
+    const title = MediaTitle(id: 'show', title: '测试剧', kind: MediaKind.series);
+    await database.replaceCatalog([title], 'fixture');
+    final local = <String, List<Map<String, Object?>>>{'/baidu/TV': []};
+    final api = OpenListApi(
+      Uri.parse('http://127.0.0.1:9999'),
+      'fixture',
+      client: MockClient((request) async {
+        final body = jsonDecode(request.body) as Map;
+        final path = body['path'] as String?;
+        final data = switch (request.url.path) {
+          '/api/auth/login' => {'token': 'fixture'},
+          '/api/fs/mkdir' => () {
+            local[path!] = [];
+            final at = path.lastIndexOf('/');
+            local[path.substring(0, at)]!.add({
+              'name': path.substring(at + 1),
+              'is_dir': true,
+            });
+            return null;
+          }(),
+          '/api/fs/list' => {
+            'total': local[path]!.length,
+            'content': local[path],
+          },
+          _ => throw StateError('请求路径不符 ${request.url.path}'),
+        };
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'code': 200, 'data': data})),
+          200,
+        );
+      }),
+    );
+    addTearDown(api.close);
+    const good = ShareEntry('03.mkv', 'ep03', path: '第二季/03.mkv');
+    const alternate = ShareEntry('03.4K.mkv', 'ep03-hd', path: 'S02/03.4K.mkv');
+    const wrongSeason = ShareEntry(
+      'S01E03.mkv',
+      'season1',
+      path: 'S02/S01E03.mkv',
+    );
+    const owned = ShareEntry('S02E02.mkv', 'ep02', path: 'S02/S02E02.mkv');
+    const folder = ShareEntry('S02', 'folder', path: 'S02', directory: true);
+    const extra = ShareEntry(
+      'S02E03.trailer.mkv',
+      'trailer',
+      path: 'S02/S02E03.trailer.mkv',
+    );
+    final gap = MissingEpisodes(2, [3]);
+    final target = '/baidu/TV/测试剧/S02';
+    var attempts = 0;
+    final nested = SharePlan([good, alternate, wrongSeason, owned, extra], (
+      files,
+    ) async {
+      attempts++;
+      if (attempts == 1) throw const TransferRejected('测试转存被拒绝，允许重试');
+      expect(files, [good]);
+      local[target]!.add({'name': good.name, 'is_dir': false});
+    });
+    final preview = TransferPreview(
+      title: title,
+      input: ShareInput.parse('https://pan.baidu.com/s/fixture', ''),
+      directory: '/TV',
+      destination: '/TV/测试剧/S02',
+      missing: gap,
+      gateway: gateway,
+      plan: SharePlan(
+        [folder],
+        (_) async => fail('应当从子目录转存'),
+        open: (_) async => nested,
+      ),
+      database: database,
+      api: api,
+      checkFiles: () async => database.replaceDrive(
+        CloudProvider.baidu,
+        await api.scan(CloudProvider.baidu, '/TV'),
+      ),
+    );
+    final source = await preview.plan.open!(folder);
+    expect(preview.candidates(source), [good, alternate]);
+    await expectLater(
+      preview.commit([good, alternate], source: source),
+      throwsFormatException,
+    );
+    await expectLater(
+      preview.commit([good], source: source),
+      throwsA(isA<TransferRejected>()),
+    );
+    expect(await preview.commit([good], source: source), isTrue);
+    expect(await preview.commit([good], source: source), isTrue);
+    expect(attempts, 2);
+    final newest = (await database.cloudFiles()).first;
+    expect(
+      (newest.path, newest.season, newest.episode),
+      ('$target/03.mkv', 2, 3),
+    );
+    expect(newest.added, greaterThan(0));
+    expect((await database.manualCloudMatches()).values.single.id, title.id);
   });
   test('导出授权用密码解密，错误密码无法读取', () async {
     final data = {'auth': 'fixture-token'};

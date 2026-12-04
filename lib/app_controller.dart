@@ -526,11 +526,22 @@ class AppController extends ChangeNotifier {
   Future<TransferPreview> prepareTransfer(
     MediaTitle title,
     String source,
-    String code,
-  ) async {
+    String code, {
+    MissingEpisodes? missing,
+  }) async {
     final link = ShareInput.parse(source, code);
     final folder = folders[link.provider];
     if (folder == null) throw StateError('请先连接${link.provider.label}并选择影片目录');
+    final name = title.title
+        .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), ' ')
+        .trim();
+    final destination = missing == null
+        ? folder
+        : [
+            folder,
+            '$name${title.year == null ? '' : ' (${title.year})'} [DSH 补全]',
+            'S${missing.season.toString().padLeft(2, '0')}',
+          ].join('/');
     final api = await _list();
     final remote = await api.transferSettings(link.provider);
     final cookie = link.provider == CloudProvider.baidu
@@ -541,22 +552,21 @@ class AppController extends ChangeNotifier {
     }
     final gateway = ShareGateway(cookie);
     try {
-      final preview = await gateway.preview(link, remote.root, folder);
+      final preview = await gateway.preview(link, remote.root, destination);
       return TransferPreview(
         title: title,
         input: link,
         directory: folder,
+        destination: destination,
+        missing: missing,
         gateway: gateway,
         plan: preview,
         database: database,
         api: api,
-        checkFiles: () => _driveOperation(link.provider, () async {
-          if (folders[link.provider] != folder) throw StateError('网盘影片目录已变更');
-          await database.replaceDrive(
-            link.provider,
-            await api.scan(link.provider, folder),
-          );
-        }),
+        checkFiles: () async => database.replaceDrive(
+          link.provider,
+          await api.scan(link.provider, folder),
+        ),
       );
     } on Object {
       gateway.close();
@@ -566,15 +576,18 @@ class AppController extends ChangeNotifier {
 
   Future<bool> finishTransfer(
     TransferPreview preview,
-    List<ShareEntry> filesToTransfer,
-  ) async {
-    if (folders[preview.input.provider] != preview.directory) {
-      throw StateError('影片目录已改，请重新预览');
-    }
-    final done = await preview.commit(filesToTransfer);
-    files = await database.cloudFiles();
-    bindings = await database.manualCloudMatches();
-    notifyListeners();
+    List<ShareEntry> filesToTransfer, {
+    SharePlan? source,
+  }) async {
+    final provider = preview.input.provider;
+    var done = false;
+    await _driveOperation(provider, () async {
+      if (folders[provider] != preview.directory) {
+        throw StateError('影片目录已改，请重新预览');
+      }
+      done = await preview.commit(filesToTransfer, source: source);
+      bindings = await database.manualCloudMatches();
+    });
     return done;
   }
 

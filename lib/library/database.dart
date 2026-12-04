@@ -106,6 +106,9 @@ class LibraryDatabase extends GeneratedDatabase {
     [key, value],
   );
 
+  Future<void> clearPreference(String key) =>
+      customStatement('DELETE FROM preferences WHERE key = ?', [key]);
+
   Future<void> replaceCatalog(List<MediaTitle> titles, String revision) =>
       transaction(() async {
         await customStatement('DELETE FROM catalog');

@@ -11,6 +11,7 @@ import '../library/database.dart';
 import '../library/media.dart';
 import '../library/pansou.dart';
 import '../library/presentation.dart';
+import '../library/transfers.dart';
 import 'gallery.dart';
 import 'library_dialogs.dart';
 import 'settings.dart';
@@ -681,11 +682,12 @@ class _DetailPageState extends State<_DetailPage> {
     }
   }
 
-  Future<void> _transfer([String source = '']) async {
+  Future<void> _transfer({String source = '', MissingEpisodes? missing}) async {
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => TransferDialog(widget.app, title, source: source),
+      builder: (_) =>
+          TransferDialog(widget.app, title, source: source, missing: missing),
     );
     if (result == true && mounted) {
       setState(() {});
@@ -706,7 +708,7 @@ class _DetailPageState extends State<_DetailPage> {
     }
   }
 
-  Future<void> _findSources({List<int>? missing}) async {
+  Future<void> _findSources({MissingEpisodes? missing}) async {
     final config = await widget.app.database.preference('pansou.url');
     final token = await widget.app.secrets.read(key: 'pansou_token');
     if (!mounted) return;
@@ -721,7 +723,7 @@ class _DetailPageState extends State<_DetailPage> {
         title: Text(
           missing == null
               ? '${title.title} · 搜源'
-              : '缺少第 ${missing.take(12).join('、')} ${missing.length > 12 ? '…' : ''}集',
+              : '第 ${missing.season} 季缺少第 ${missing.episodes.take(12).join('、')}${missing.episodes.length > 12 ? '…' : ''} 集',
         ),
         content: SizedBox(
           width: 560,
@@ -767,18 +769,20 @@ class _DetailPageState extends State<_DetailPage> {
         ],
       ),
     );
-    if (selected != null && mounted) await _transfer(selected);
+    if (selected != null && mounted) {
+      await _transfer(source: selected, missing: missing);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final parts = playGroups(title, files);
-    final list = parts.isNotEmpty
-        ? parts[part.clamp(0, parts.length - 1)].queue
-        : <CloudFile>[];
-    final scope =
-        '${title.id}:${parts.isEmpty ? '' : parts[part.clamp(0, parts.length - 1)].label}';
-    final missing = missingEpisodes(title, files);
+    final selectedIndex = parts.isEmpty ? 0 : part.clamp(0, parts.length - 1);
+    final current = parts.elementAtOrNull(selectedIndex);
+    final list = current?.queue ?? const <CloudFile>[];
+    final scope = '${title.id}:${current?.label ?? ''}';
+    final coverage = seasonCoverage(title, current);
+    final missing = coverage?.missing;
     return Stack(
       children: [
         if (title.backdrop != null)
@@ -871,7 +875,12 @@ class _DetailPageState extends State<_DetailPage> {
                           ),
                           if (missing != null && missing.isNotEmpty)
                             TextButton(
-                              onPressed: () => _findSources(missing: missing),
+                              onPressed: () => _findSources(
+                                missing: MissingEpisodes(
+                                  current!.number!,
+                                  missing,
+                                ),
+                              ),
                               child: const Text('一键补全'),
                             ),
                           TextButton(
@@ -916,10 +925,18 @@ class _DetailPageState extends State<_DetailPage> {
                     for (final (index, group) in parts.indexed)
                       ChoiceChip(
                         label: Text(group.label),
-                        selected: part == index,
+                        selected: selectedIndex == index,
                         onSelected: (_) => setState(() => part = index),
                       ),
                   ],
+                ),
+              ),
+            if (coverage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '${current!.label} · ${coverage.label}',
+                  style: const TextStyle(color: muted),
                 ),
               ),
             if (list.isNotEmpty)

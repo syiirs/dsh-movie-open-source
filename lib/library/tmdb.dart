@@ -61,6 +61,31 @@ class Tmdb {
     final people = credits is Map ? credits['cast'] : null;
     final singleSeason = type == 'tv' && data['number_of_seasons'] == 1;
     final lastAired = data['last_episode_to_air'];
+    final seasons = Map.of(title.seasons);
+    final seasonRows = data['seasons'];
+    if (type == 'tv' &&
+        seasonRows is List &&
+        lastAired is Map &&
+        lastAired['season_number'] is int &&
+        lastAired['episode_number'] is int) {
+      final latestSeason = lastAired['season_number'] as int;
+      final latestEpisode = lastAired['episode_number'] as int;
+      for (final row in seasonRows.whereType<Map>()) {
+        final season = row['season_number'];
+        final total = row['episode_count'];
+        if (season is! int || season <= 0 || total is! int || total <= 0) {
+          continue;
+        }
+        seasons[season] = (
+          total: total,
+          aired: season < latestSeason
+              ? total
+              : season == latestSeason
+              ? latestEpisode.clamp(0, total)
+              : 0,
+        );
+      }
+    }
     return MediaTitle(
       id: title.id,
       title: title.title,
@@ -88,6 +113,7 @@ class Tmdb {
           ? lastAired['episode_number'] as int
           : title.airedEpisodes,
       ongoing: singleSeason ? data['in_production'] == true : title.ongoing,
+      seasons: seasons,
       cast: people is List
           ? people
                 .whereType<Map>()

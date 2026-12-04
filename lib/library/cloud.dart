@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
 import '../runtime/secret_store.dart';
+import 'episode_names.dart';
 
 enum CloudProvider {
   baidu('百度网盘', 'BaiduNetdisk'),
@@ -349,14 +350,15 @@ class OpenListApi {
     throw const OpenListException('网盘目录不完整，请选择更具体的影片目录');
   }
 
+  Future<void> makeDirectory(String path, String auth) async {
+    await _call('POST', '/api/fs/mkdir', token: auth, body: {'path': path});
+  }
+
   Future<List<CloudFile>> scan(CloudProvider provider, String folder) async {
     final root = libraryPath(provider, folder);
     final auth = await token();
     final media = <CloudFile>[];
-    final video = RegExp(
-      r'\.(mkv|mp4|webm|m2ts|avi|mov|ts|wmv|flv|m4v)$',
-      caseSensitive: false,
-    );
+    final video = videoExtension;
     final storageCategories = RegExp(
       r'^(电影|电视剧|剧集|动漫|动画|综艺|纪录片|电影合集|movies|tv|series|anime)$',
       caseSensitive: false,
@@ -372,14 +374,7 @@ class OpenListApi {
         throw const OpenListException('影片目录太大，请选择更具体的目录');
       }
       final rows = await list(dir, auth, refresh: true);
-      final shortEpisode = RegExp(
-        r'^(?:ep?|episode)?[._ -]*([0-9]{1,3})(?:[._ -]|$)',
-        caseSensitive: false,
-      );
-      final seasonFolder = RegExp(
-        r'(?:第\s*(\d+)\s*季|\bseason[ ._\-]*(\d+)|\bS(\d+)\b)',
-        caseSensitive: false,
-      ).firstMatch(dir);
+      final season = seasonFromDirectory(dir);
       final hasNumberedSeries =
           rows.where((row) {
             final name = row['name'] as String;
@@ -423,19 +418,11 @@ class OpenListApi {
           continue;
         }
         if (!video.hasMatch(name)) continue;
-        final series = RegExp(
-          r'(?:\bS(\d{1,2})[ ._\-]*E(\d{1,4})\b)|第\s*(\d{1,4})\s*集',
-          caseSensitive: false,
-        ).firstMatch(name);
-        final season =
-            series?.group(1) ??
-            seasonFolder?.groups([1, 2, 3]).whereType<String>().firstOrNull;
-        final fallback = hasNumberedSeries || seasonFolder != null
-            ? shortEpisode
-                  .firstMatch(p.posix.basenameWithoutExtension(name))
-                  ?.group(1)
-            : null;
-        final episode = series?.group(2) ?? series?.group(3) ?? fallback;
+        final episode = episodeFromName(
+          name,
+          season: season,
+          allowBareNumber: hasNumberedSeries || season != null,
+        );
         final sidecar =
             nfo['${p.posix.basenameWithoutExtension(name).toLowerCase()}.nfo'];
         final filmTitle =
@@ -453,8 +440,8 @@ class OpenListApi {
                     ? p.posix.basename(group)
                     : name.replaceFirst(video, '')),
             group: group ?? path,
-            season: season != null ? int.tryParse(season) : null,
-            episode: episode != null ? int.tryParse(episode) : null,
+            season: episode.season,
+            episode: episode.episode,
           ),
         );
       }

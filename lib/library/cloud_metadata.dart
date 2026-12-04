@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
 import 'cloud.dart';
+import 'episode_names.dart';
 import 'media.dart';
 
 final _titleKeySeparators = RegExp(r'[^\p{L}\p{N}]', unicode: true);
@@ -31,21 +32,7 @@ String titleKey(String text) =>
 int? seasonInTitle(String text) {
   final match = _seasonSuffix.firstMatch(unicode.nfkc(text).trim());
   if (match == null) return null;
-  const digits = '一二三四五六七八九';
-  final value = match.group(1) ?? match.group(2)!;
-  final number = int.tryParse(value);
-  if (number != null) return number;
-  if (value.length == 1 && digits.contains(value)) {
-    return digits.indexOf(value) + 1;
-  }
-  if (value == '十') return 10;
-  final parts = value.split('十');
-  if (parts.length == 2 &&
-      parts.every((part) => part.isEmpty || digits.contains(part))) {
-    return (parts.first.isEmpty ? 1 : digits.indexOf(parts.first) + 1) * 10 +
-        (parts.last.isEmpty ? 0 : digits.indexOf(parts.last) + 1);
-  }
-  return null;
+  return parseSeasonNumber(match[1] ?? match[2]!);
 }
 
 class ReleaseName {

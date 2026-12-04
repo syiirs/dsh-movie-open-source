@@ -71,6 +71,9 @@ List<PlayGroup> playGroups(MediaTitle item, List<CloudFile> files) {
         : cloudDisplayName(file);
     parts.putIfAbsent(key, () => []).add(file);
   }
+  for (final season in item.seasons.keys) {
+    regular.putIfAbsent(season, () => []);
+  }
   return [
     for (final season in regular.keys.toList()..sort())
       PlayGroup('第 $season 季', regular[season]!, season),
@@ -171,37 +174,59 @@ String? collectionLabel(MediaTitle item, List<CloudFile> files) {
   }
   final seasons = groups.where((group) => group.number != null).toList();
   if (seasons.isEmpty) return null;
-  if (seasons.length != 1) {
-    return '已有 ${seasons.expand((group) => group.queue).length} 集';
+  if (item.seasons.length > 1 &&
+      seasons.every((group) => item.seasons.containsKey(group.number))) {
+    var total = 0;
+    var aired = 0;
+    final collected = <int>[];
+    for (final entry
+        in item.seasons.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key))) {
+      final group = seasons
+          .where((part) => part.number == entry.key)
+          .firstOrNull;
+      collected.addAll(
+        _episodeNumbers(group)
+            .where((episode) => episode > 0 && episode <= entry.value.total)
+            .map((episode) => total + episode),
+      );
+      total += entry.value.total;
+      aired += entry.value.aired;
+    }
+    return EpisodeCoverage(
+      have: collected,
+      total: total,
+      aired: aired,
+      ongoing: aired < total,
+    ).label;
   }
-  return EpisodeCoverage(
-    have: seasons.single.queue.map((file) => file.episode).whereType<int>(),
-    total: _episodeTotal(item, seasons.single),
-    aired: _episodeTotal(item, seasons.single) == null
-        ? null
-        : item.airedEpisodes,
-    ongoing: item.ongoing ?? false,
-  ).label;
+  if (seasons.length == 1 && item.seasons.length <= 1) {
+    return seasonCoverage(item, seasons.single)?.label;
+  }
+  return '已有 ${seasons.expand((group) => group.queue).length} 集';
 }
 
-List<int>? missingEpisodes(MediaTitle item, List<CloudFile> files) {
-  if (item.kind == MediaKind.movie || item.totalEpisodes == null) return null;
-  final seasons = playGroups(
-    item,
-    files,
-  ).where((group) => group.number != null).toList();
-  if (seasons.length != 1 || _episodeTotal(item, seasons.single) == null) {
-    return null;
-  }
-  return EpisodeCoverage(
-    have: seasons.single.queue.map((file) => file.episode).whereType<int>(),
-    total: item.totalEpisodes,
-    aired: item.airedEpisodes,
-    ongoing: item.ongoing ?? false,
-  ).missing;
-}
+Iterable<int> _episodeNumbers(PlayGroup? group) =>
+    group?.queue.map((file) => file.episode).whereType<int>() ?? const [];
 
-int? _episodeTotal(MediaTitle item, PlayGroup group) =>
-    (seasonInTitle(item.title) ?? 1) == group.number
-    ? item.totalEpisodes
-    : null;
+EpisodeCoverage? seasonCoverage(MediaTitle item, PlayGroup? group) {
+  final number = group?.number;
+  if (number == null) return null;
+  final have = _episodeNumbers(group);
+  final season = item.seasons[number];
+  if (season != null) {
+    return EpisodeCoverage(
+      have: have,
+      total: season.total,
+      aired: season.aired,
+      ongoing: season.aired < season.total,
+    );
+  }
+  final known = (seasonInTitle(item.title) ?? 1) == number;
+  return EpisodeCoverage(
+    have: have,
+    total: known ? item.totalEpisodes : null,
+    aired: known ? item.airedEpisodes : null,
+    ongoing: known && item.ongoing == true,
+  );
+}

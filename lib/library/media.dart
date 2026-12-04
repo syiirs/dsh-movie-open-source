@@ -62,6 +62,7 @@ class MediaTitle {
     this.totalParts,
     this.airedEpisodes,
     this.ongoing,
+    this.seasons = const {},
     this.cast = const [],
   });
 
@@ -80,6 +81,7 @@ class MediaTitle {
   final int? totalParts;
   final int? airedEpisodes;
   final bool? ongoing;
+  final Map<int, ({int total, int aired})> seasons;
   final List<String> cast;
 
   List<MediaRating?> get ratingCards {
@@ -117,6 +119,14 @@ class MediaTitle {
     'colTotal': totalParts,
     'aired': airedEpisodes,
     'ongoing': ongoing,
+    if (seasons.isNotEmpty)
+      'seasons': {
+        for (final entry in seasons.entries)
+          '${entry.key}': {
+            'total': entry.value.total,
+            'aired': entry.value.aired,
+          },
+      },
     'cast': cast,
   };
 
@@ -130,6 +140,19 @@ class MediaTitle {
       throw const FormatException('影视目录包含无效条目');
     }
     final ratings = <RatingSource, num>{};
+    final seasons = <int, ({int total, int aired})>{};
+    if (json['seasons'] case final Map values) {
+      for (final entry in values.entries) {
+        final number = int.tryParse('${entry.key}');
+        final value = entry.value;
+        if (number == null || number < 1 || value is! Map) continue;
+        final total = _positiveInt(value['total']);
+        final aired = value['aired'];
+        if (total != null && aired is int && aired >= 0 && aired <= total) {
+          seasons[number] = (total: total, aired: aired);
+        }
+      }
+    }
     final scores = json['scores'];
     if (scores is Map) {
       for (final entry in scores.entries) {
@@ -159,6 +182,7 @@ class MediaTitle {
       totalParts: _positiveInt(json['colTotal']),
       airedEpisodes: _positiveInt(json['aired']),
       ongoing: json['ongoing'] is bool ? json['ongoing'] as bool : null,
+      seasons: Map.unmodifiable(seasons),
       cast: switch (json['cast']) {
         final List<Object?> list => List.unmodifiable(list.whereType<String>()),
         _ => const [],

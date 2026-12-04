@@ -36,16 +36,32 @@ class ShareInput {
 }
 
 class ShareEntry {
-  const ShareEntry(this.name, this.id, [this.token = '']);
+  const ShareEntry(
+    this.name,
+    this.id, {
+    this.token = '',
+    this.path = '',
+    this.directory = false,
+  });
   final String name;
   final String id;
   final String token;
+  final String path;
+  final bool directory;
 }
 
 class SharePlan {
-  const SharePlan(this.files, this.submit);
+  const SharePlan(this.files, this.submit, {this.open});
   final List<ShareEntry> files;
   final Future<void> Function(List<ShareEntry> selected) submit;
+  final Future<SharePlan> Function(ShareEntry folder)? open;
+}
+
+class TransferRejected implements Exception {
+  const TransferRejected(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }
 
 class ShareGateway {
@@ -165,24 +181,9 @@ class ShareGateway {
       final raw = result['randsk']?.toString() ?? '';
       if (raw.isNotEmpty) key = Uri.decodeComponent(raw);
     }
-    final listed = await _response(
-      api('/share/list', {
-        'uk': owner,
-        'shareid': share,
-        'shorturl': code,
-        'dir': '/',
-        'root': '1',
-        'page': '1',
-        'num': '100',
-        'showempty': '0',
-      }),
-      referer: first.uri,
-    );
-    final rows = _readBaidu(listed.body, '列出分享文件')['list'];
-    final files = _entries(rows, 'server_filename', 'fs_id');
-    final path =
+    final targetPath =
         '/${[root, folder].join('/').split('/').where((part) => part.isNotEmpty).join('/')}';
-    return SharePlan(files, (selected) async {
+    Future<void> submit(List<ShareEntry> selected) async {
       final result = await _response(
         api('/share/transfer', {
           'shareid': share,
@@ -192,12 +193,52 @@ class ShareGateway {
         }),
         referer: first.uri,
         form: {
-          'path': path,
+          'path': targetPath,
           'fsidlist': jsonEncode(selected.map((entry) => entry.id).toList()),
         },
       );
+      final payload = jsonDecode(result.body);
+      if (payload is Map && payload['errno'] is int && payload['errno'] != 0) {
+        throw TransferRejected('百度转存失败（errno ${payload['errno']}）');
+      }
       _readBaidu(result.body, '转存');
-    });
+    }
+
+    Future<SharePlan> list(String path, {String? remotePath}) async {
+      final listed = await _response(
+        api('/share/list', {
+          'uk': owner,
+          'shareid': share,
+          'shorturl': code,
+          'dir': remotePath ?? '/',
+          'root': remotePath == null ? '1' : '0',
+          'page': '1',
+          'num': '100',
+          'showempty': '0',
+        }),
+        referer: first.uri,
+      );
+      final rows = _readBaidu(listed.body, '列出分享文件')['list'];
+      final entries = _entries(rows, 'server_filename', 'fs_id', parent: path);
+      final remotePaths = {
+        if (rows is List)
+          for (final row in rows.whereType<Map>())
+            if (row['path'] is String) '${row['fs_id']}': row['path'] as String,
+      };
+      return SharePlan(
+        entries,
+        submit,
+        open: (folder) {
+          final remote = remotePaths[folder.id];
+          if (remote == null || !remote.startsWith('/')) {
+            throw const FormatException('分享目录没有可读取的路径');
+          }
+          return list(folder.path, remotePath: remote);
+        },
+      );
+    }
+
+    return list('');
   }
 
   Map _readBaidu(String body, String action) {
@@ -218,57 +259,47 @@ class ShareGateway {
     if (stoken is! String || stoken.isEmpty) {
       throw const FormatException('夸克分享授权失败');
     }
-    final shared = await _quarkData(
-      '/share/sharepage/detail',
-      query: {
-        'pwd_id': id,
-        'stoken': stoken,
-        'pdir_fid': '0',
-        '_page': '1',
-        '_size': '100',
-      },
-    );
-    final files = _entries(
-      shared['list'],
-      'file_name',
-      'fid',
-      'share_fid_token',
-    );
-    var target = root.isEmpty ? '0' : root;
-    for (final part in folder.split('/').where((part) => part.isNotEmpty)) {
-      String? found;
-      for (var page = 1; page <= 20 && found == null; page++) {
-        final list = await _quarkData(
-          '/file/sort',
-          query: {
-            'pdir_fid': target,
-            '_page': '$page',
-            '_size': '100',
-            '_fetch_total': '1',
-          },
-        );
-        final rows = (list['list'] as List?) ?? [];
-        for (final row in rows.whereType<Map>()) {
-          if (row['file_name'] == part &&
-              (row['dir'] == true || row['file_type'] == 0)) {
-            found = row['fid']?.toString();
-            break;
+    Future<String> findTarget() async {
+      var target = root.isEmpty ? '0' : root;
+      for (final part in folder.split('/').where((part) => part.isNotEmpty)) {
+        String? found;
+        for (var page = 1; page <= 20 && found == null; page++) {
+          final list = await _quarkData(
+            '/file/sort',
+            query: {
+              'pdir_fid': target,
+              '_page': '$page',
+              '_size': '100',
+              '_fetch_total': '1',
+            },
+          );
+          final rows = (list['list'] as List?) ?? [];
+          for (final row in rows.whereType<Map>()) {
+            if (row['file_name'] == part &&
+                (row['dir'] == true || row['file_type'] == 0)) {
+              found = row['fid']?.toString();
+              break;
+            }
           }
+          if (rows.length < 100) break;
         }
-        if (rows.length < 100) break;
+        if (found == null || found.isEmpty) {
+          throw const TransferRejected('夸克影片目录尚未同步，请稍后重试');
+        }
+        target = found;
       }
-      if (found == null || found.isEmpty) {
-        throw const FormatException('夸克影片目录不存在');
-      }
-      target = found;
+      return target;
     }
-    return SharePlan(files, (selected) async {
+
+    Future<void> submit(String parentId, List<ShareEntry> selected) async {
+      final target = await findTarget();
       final result = await _quarkData(
         '/share/sharepage/save',
+        canRejectTransfer: true,
         json: {
           'pwd_id': id,
           'stoken': stoken,
-          'pdir_fid': '0',
+          'pdir_fid': parentId,
           'scene': 'link',
           'to_pdir_fid': target,
           'pdir_save_all': false,
@@ -285,16 +316,43 @@ class ShareGateway {
           query: {'task_id': task.toString(), 'retry_index': '$retry'},
         );
         if (state['status'] == 2) return;
-        if (state['status'] == 3) throw const FormatException('夸克转存任务失败');
+        if (state['status'] == 3) throw const TransferRejected('夸克转存任务失败');
         await Future<void>.delayed(const Duration(milliseconds: 650));
       }
-    });
+    }
+
+    Future<SharePlan> list(String path, String parent) async {
+      final shared = await _quarkData(
+        '/share/sharepage/detail',
+        query: {
+          'pwd_id': id,
+          'stoken': stoken,
+          'pdir_fid': parent,
+          '_page': '1',
+          '_size': '100',
+        },
+      );
+      return SharePlan(
+        _entries(
+          shared['list'],
+          'file_name',
+          'fid',
+          parent: path,
+          tokenKey: 'share_fid_token',
+        ),
+        (selected) => submit(parent, selected),
+        open: (folder) => list(folder.path, folder.id),
+      );
+    }
+
+    return list('', '0');
   }
 
   Future<Map> _quarkData(
     String path, {
     Map<String, String> query = const {},
     Object? json,
+    bool canRejectTransfer = false,
   }) async {
     final response = await _response(
       Uri.https('drive-pc.quark.cn', '/1/clouddrive$path', {
@@ -307,6 +365,9 @@ class ShareGateway {
       referer: Uri.https('pan.quark.cn'),
     );
     final result = jsonDecode(response.body) as Map;
+    if (canRejectTransfer && result['code'] is int && result['code'] != 0) {
+      throw TransferRejected('夸克转存失败（代码 ${result['code']}）');
+    }
     if (result['code'] != 0 || result['data'] is! Map) {
       throw FormatException('夸克请求失败（代码 ${result['code']}）');
     }
@@ -316,9 +377,10 @@ class ShareGateway {
   List<ShareEntry> _entries(
     Object? rows,
     String nameKey,
-    String idKey, [
+    String idKey, {
+    required String parent,
     String? tokenKey,
-  ]) {
+  }) {
     if (rows is! List || rows.isEmpty) throw const FormatException('分享目录为空');
     if (rows.length >= 100) throw const FormatException('分享目录条目较多，请提供更具体的分享链接');
     final entries = <ShareEntry>[];
@@ -337,7 +399,16 @@ class ShareGateway {
           (tokenKey != null && token.isEmpty)) {
         continue;
       }
-      entries.add(ShareEntry(name, id, token));
+      entries.add(
+        ShareEntry(
+          name,
+          id,
+          token: token,
+          path: parent.isEmpty ? name : '$parent/$name',
+          directory:
+              row['isdir'] == 1 || row['dir'] == true || row['file_type'] == 0,
+        ),
+      );
     }
     if (entries.isEmpty) throw const FormatException('分享里没有可转存的条目');
     return entries;
