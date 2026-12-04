@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 
 import 'cloud.dart';
+import 'cloud_metadata.dart';
 import 'media.dart';
 
 class HistoryEntry {
@@ -205,18 +207,42 @@ class LibraryDatabase extends GeneratedDatabase {
     ];
   }
 
-  Future<Map<String, MediaTitle>> exactCloudMatches() async {
+  Future<Map<(CloudProvider, String), MediaTitle>> inferredCloudMatches(
+    List<CloudFile> files,
+  ) async {
+    if (files.isEmpty) return {};
     final rows = await customSelect(
-      'SELECT cloud.title AS name, catalog.payload FROM '
-      '(SELECT DISTINCT title FROM cloud_files) AS cloud '
-      'JOIN catalog ON cloud.title = catalog.title '
-      'GROUP BY cloud.title HAVING count(*) = 1',
+      "SELECT id, title, json_extract(payload, '\$.year') AS year, "
+      "json_extract(payload, '\$.kind') AS kind FROM catalog",
     ).get();
-    return {
+    final names = [
       for (final row in rows)
-        row.read<String>('name'): MediaTitle.fromJson(
-          jsonDecode(row.read<String>('payload')) as Map<String, Object?>,
+        CatalogCandidate(
+          row.read<String>('id'),
+          row.read<String>('title'),
+          row.readNullable<int>('year'),
+          MediaKind.parse(row.readNullable<String>('kind')),
         ),
+    ];
+    final matched = await Isolate.run(
+      () => CloudTitleMatcher(names).match(files),
+    );
+    final ids = matched.values.toSet().toList();
+    final titles = <String, MediaTitle>{};
+    for (var offset = 0; offset < ids.length; offset += 400) {
+      final page = ids.skip(offset).take(400).toList();
+      final results = await customSelect(
+        'SELECT id, payload FROM catalog WHERE id IN (${List.filled(page.length, '?').join(',')})',
+        variables: page.map(Variable<String>.new).toList(),
+      ).get();
+      for (final row in results) {
+        titles[row.read<String>('id')] = MediaTitle.fromJson(
+          jsonDecode(row.read<String>('payload')) as Map<String, Object?>,
+        );
+      }
+    }
+    return {
+      for (final entry in matched.entries) entry.key: ?titles[entry.value],
     };
   }
 

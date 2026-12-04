@@ -70,7 +70,8 @@ class AppController extends ChangeNotifier {
   int _queryId = 0;
   List<MediaTitle> titles = [];
   List<CloudFile> files = [];
-  Map<String, MediaTitle> matches = {};
+  Map<(CloudProvider, String), MediaTitle> matches = {};
+  int _matchRevision = 0;
   Map<(CloudProvider, String), MediaTitle> bindings = {};
   final _enriched = <String, MediaTitle>{};
   final _checkedMetadata = <String>{};
@@ -135,7 +136,7 @@ class AppController extends ChangeNotifier {
       if (folder != null) app.folders[provider] = folder;
     }
     app.files = await database.cloudFiles();
-    app.matches = await database.exactCloudMatches();
+    await app._matchCloudFiles();
     app.bindings = await database.manualCloudMatches();
     app.history = await database.watchHistory();
     app.catalogCount = await database.catalogCount();
@@ -208,7 +209,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     try {
       catalogCount = await catalogSync.refresh();
-      matches = await database.exactCloudMatches();
+      await _matchCloudFiles();
       bindings = await database.manualCloudMatches();
       await search(query);
     } on Object catch (error) {
@@ -278,7 +279,7 @@ class AppController extends ChangeNotifier {
     try {
       await action();
       files = await database.cloudFiles();
-      matches = await database.exactCloudMatches();
+      await _matchCloudFiles();
     } on Object catch (error) {
       errors[provider] = error.toString();
       rethrow;
@@ -355,15 +356,16 @@ class AppController extends ChangeNotifier {
 
   MediaTitle present(MediaTitle title) => _enriched[title.id] ?? title;
 
+  Future<void> _matchCloudFiles() async {
+    final revision = ++_matchRevision;
+    final next = await database.inferredCloudMatches(files);
+    if (revision == _matchRevision) matches = next;
+  }
+
   MediaTitle? match(CloudFile file) {
-    final manual = bindings[(file.provider, file.group)];
-    if (manual != null) return present(manual);
-    final inferred = matches[file.title];
-    if (inferred == null ||
-        (file.episode != null && inferred.kind == MediaKind.movie)) {
-      return null;
-    }
-    return present(inferred);
+    final key = (file.provider, file.group);
+    final item = bindings[key] ?? matches[key];
+    return item == null ? null : present(item);
   }
 
   Future<void> setTmdb(String value) async {

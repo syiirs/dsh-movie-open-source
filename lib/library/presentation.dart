@@ -1,26 +1,21 @@
 import 'package:path/path.dart' as p;
 
 import 'cloud.dart';
+import 'cloud_metadata.dart';
 import 'media.dart';
 
 String cloudDisplayName(CloudFile file) {
   final source = p.posix.basenameWithoutExtension(file.path);
-  final tokens = RegExp(
-    r'(?:\b(?:480p|720p|1080p|2160p|4k|web[- .]?dl|bluray|hdr10?|x26[45]|h[. ]?26[45]|hevc|aac)\b).*',
-    caseSensitive: false,
-  );
-  final cleaned = source
-      .replaceFirst(tokens, '')
-      .replaceAll(RegExp(r'[._ ]+$'), '')
-      .trim();
+  final cleaned = cleanReleaseName(source, file: true).title;
   return cleaned.isEmpty ? source : cleaned;
 }
 
 class PlayGroup {
-  PlayGroup(this.label, this.files, this.number);
+  PlayGroup(this.label, this.files, this.number, {this.partNumber});
   final String label;
   final List<CloudFile> files;
   final int? number;
+  final int? partNumber;
 
   List<CloudFile> get queue {
     if (number == null &&
@@ -40,6 +35,8 @@ class PlayGroup {
 }
 
 List<PlayGroup> playGroups(MediaTitle item, List<CloudFile> files) {
+  if (item.kind == MediaKind.movie) return _movieGroups(item, files);
+
   final regular = <int, List<CloudFile>>{};
   final parts = <String, List<CloudFile>>{};
   final specialMarker = RegExp(
@@ -59,10 +56,7 @@ List<PlayGroup> playGroups(MediaTitle item, List<CloudFile> files) {
           r'^(正片|视频|剧集|\d+[Pp]|4K|UHD|HDR)$',
           caseSensitive: false,
         ).hasMatch(top);
-    if (item.kind != MediaKind.movie &&
-        !special &&
-        !namedBranch &&
-        file.episode != null) {
+    if (!special && !namedBranch && file.episode != null) {
       regular.putIfAbsent(file.season ?? 1, () => []).add(file);
       continue;
     }
@@ -84,6 +78,72 @@ List<PlayGroup> playGroups(MediaTitle item, List<CloudFile> files) {
   ];
 }
 
+List<PlayGroup> _movieGroups(MediaTitle item, List<CloudFile> files) {
+  final named = <(String, int?), List<CloudFile>>{};
+  final labels = <(String, int?), String>{};
+  final numbers = <(String, int?), int?>{};
+  final knownYears = <String, Set<int>>{};
+  final entries = [for (final file in files) (file, _movieName(item, file))];
+  for (final (_, release) in entries) {
+    if (release.year case final year?) {
+      knownYears.putIfAbsent(release.key, () => <int>{}).add(year);
+    }
+  }
+  for (final (file, release) in entries) {
+    final years = knownYears[release.key];
+    final year = release.year ?? (years?.length == 1 ? years!.single : null);
+    final key = (
+      release.key.isEmpty ? file.name.toLowerCase() : release.key,
+      year,
+    );
+    named.putIfAbsent(key, () => []).add(file);
+    labels.putIfAbsent(
+      key,
+      () => release.title.isEmpty ? file.name : release.title,
+    );
+    numbers[key] = _numberForPart(item.title, release.title);
+  }
+  return [
+    for (final entry in named.entries)
+      PlayGroup(
+        labels[entry.key]!,
+        entry.value,
+        null,
+        partNumber: numbers[entry.key],
+      ),
+  ]..sort((a, b) {
+    final order = (a.partNumber ?? 100).compareTo(b.partNumber ?? 100);
+    return order == 0 ? a.label.compareTo(b.label) : order;
+  });
+}
+
+ReleaseName _movieName(MediaTitle item, CloudFile file) {
+  final source = cleanReleaseName(
+    p.posix.basenameWithoutExtension(file.path),
+    file: true,
+  );
+  if (!file.path.startsWith('${file.group}/')) return source;
+  final paths = file.path.substring(file.group.length + 1).split('/');
+  for (final directory in paths.take(paths.length - 1)) {
+    final name = cleanReleaseName(directory);
+    if (name.key.isNotEmpty &&
+        name.key != titleKey(item.title) &&
+        (name.year != null || _numberForPart(item.title, name.title) != null)) {
+      return ReleaseName(name.title, name.year ?? source.year);
+    }
+  }
+  return source;
+}
+
+int? _numberForPart(String title, String part) {
+  final base = titleKey(title);
+  final key = titleKey(part);
+  if (base.isEmpty || !key.startsWith(base) || key == base) return null;
+  final number = RegExp(r'^(?:第)?([1-9]\d?)(?:[^0-9]|$)')
+      .firstMatch(key.substring(base.length));
+  return number == null ? null : int.tryParse(number[1]!);
+}
+
 String? collectionLabel(MediaTitle item, List<CloudFile> files) {
   if (files.isEmpty) return null;
   final groups = playGroups(item, files);
@@ -91,8 +151,23 @@ String? collectionLabel(MediaTitle item, List<CloudFile> files) {
     final expected = item.totalParts;
     if (groups.length == 1 && (expected == null || expected <= 1)) return null;
     if (expected == null) return '已有 ${groups.length} 部';
-    if (groups.length == expected) return '全 $expected 部';
-    return '${groups.length}/$expected 部';
+    final inSeries = groups
+        .map((group) => group.partNumber)
+        .whereType<int>()
+        .where((part) => part <= expected)
+        .toSet();
+    final knownExtras = groups
+        .where((group) => (group.partNumber ?? 0) > expected)
+        .length;
+    if (inSeries.length == expected) {
+      return knownExtras == 0
+          ? '全 $expected 部'
+          : '全 $expected 部 · 另 $knownExtras 部';
+    }
+    if (inSeries.isNotEmpty && inSeries.length + knownExtras == groups.length) {
+      return '${inSeries.length}/$expected 部';
+    }
+    return '已有 ${groups.length} 部';
   }
   final seasons = groups.where((group) => group.number != null).toList();
   if (seasons.isEmpty) return null;
@@ -101,8 +176,10 @@ String? collectionLabel(MediaTitle item, List<CloudFile> files) {
   }
   return EpisodeCoverage(
     have: seasons.single.queue.map((file) => file.episode).whereType<int>(),
-    total: item.totalEpisodes,
-    aired: item.airedEpisodes,
+    total: _episodeTotal(item, seasons.single),
+    aired: _episodeTotal(item, seasons.single) == null
+        ? null
+        : item.airedEpisodes,
     ongoing: item.ongoing ?? false,
   ).label;
 }
@@ -113,7 +190,9 @@ List<int>? missingEpisodes(MediaTitle item, List<CloudFile> files) {
     item,
     files,
   ).where((group) => group.number != null).toList();
-  if (seasons.length != 1 || seasons.single.number != 1) return null;
+  if (seasons.length != 1 || _episodeTotal(item, seasons.single) == null) {
+    return null;
+  }
   return EpisodeCoverage(
     have: seasons.single.queue.map((file) => file.episode).whereType<int>(),
     total: item.totalEpisodes,
@@ -121,3 +200,8 @@ List<int>? missingEpisodes(MediaTitle item, List<CloudFile> files) {
     ongoing: item.ongoing ?? false,
   ).missing;
 }
+
+int? _episodeTotal(MediaTitle item, PlayGroup group) =>
+    (seasonInTitle(item.title) ?? 1) == group.number
+    ? item.totalEpisodes
+    : null;

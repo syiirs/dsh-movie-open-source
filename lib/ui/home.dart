@@ -124,11 +124,12 @@ class _HomePageState extends State<HomePage> {
           title: file.title,
           kind: file.episode == null ? MediaKind.movie : MediaKind.series,
         );
-    final group = playGroups(
-      title,
-      scoped,
-    ).where((part) => part.files.contains(file)).first;
-    final queue = group.queue.toList();
+    final queue = title.kind == MediaKind.movie
+        ? [file]
+        : playGroups(
+            title,
+            scoped,
+          ).firstWhere((part) => part.files.contains(file)).queue.toList();
     final index = queue.indexWhere(
       (entry) =>
           file == entry ||
@@ -411,9 +412,13 @@ class _HomePageState extends State<HomePage> {
 
   List<(MediaTitle, List<CloudFile>)> _driveItems() {
     final byTitle = <String, List<CloudFile>>{};
+    final query = app.query.trim().toLowerCase();
     for (final file in app.files) {
-      if (!file.title.toLowerCase().contains(app.query.toLowerCase())) continue;
       final title = app.match(file);
+      if (!file.title.toLowerCase().contains(query) &&
+          title?.title.toLowerCase().contains(query) != true) {
+        continue;
+      }
       final key = title == null
           ? '${file.provider.name}:${file.group}'
           : title.id;
@@ -665,9 +670,10 @@ class _DetailPageState extends State<_DetailPage> {
 
   Future<void> _play(List<CloudFile> list, int index, String scope) async {
     try {
+      final movie = title.kind == MediaKind.movie;
       await widget.app.play(
-        list,
-        index,
+        movie ? [list[index]] : list,
+        movie ? 0 : index,
         rife: await widget.app.partRife(scope),
       );
     } on Object catch (error) {
@@ -927,7 +933,7 @@ class _DetailPageState extends State<_DetailPage> {
                       OutlinedButton(
                         onPressed: () => _play(list, index, scope),
                         child: Text(
-                          file.episode == null
+                          title.kind == MediaKind.movie || file.episode == null
                               ? file.name
                               : '第 ${file.episode} 集',
                         ),

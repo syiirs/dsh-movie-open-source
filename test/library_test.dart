@@ -5,8 +5,10 @@ import 'dart:typed_data';
 import 'package:drift/native.dart';
 import 'package:dsh_movie/library/catalog.dart';
 import 'package:dsh_movie/library/cloud.dart';
+import 'package:dsh_movie/library/cloud_metadata.dart';
 import 'package:dsh_movie/library/database.dart';
 import 'package:dsh_movie/library/media.dart';
+import 'package:dsh_movie/library/presentation.dart';
 import 'package:dsh_movie/playback/mpv.dart';
 import 'package:dsh_movie/playback/sidecars.dart';
 import 'package:dsh_movie/runtime/config_archive.dart';
@@ -25,6 +27,145 @@ CloudFile _file(CloudProvider provider, String name, int episode) => CloudFile(
 );
 
 void main() {
+  test('从网盘发布名称匹配有年份和类型限制的目录记录', () async {
+    final db = LibraryDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final star = MediaTitle(
+      id: 'star',
+      title: '星际穿越',
+      kind: MediaKind.movie,
+      year: 2014,
+      cover: Uri.parse('https://image.tmdb.org/t/p/w342/test.jpg'),
+    );
+    await db.replaceCatalog([
+      star,
+      const MediaTitle(
+        id: 'star-other',
+        title: '星际穿越',
+        kind: MediaKind.movie,
+        year: 1990,
+      ),
+      const MediaTitle(
+        id: 'unknown',
+        title: '相同片名',
+        kind: MediaKind.movie,
+        year: 1990,
+      ),
+      const MediaTitle(
+        id: 'unknown-2',
+        title: '相同片名',
+        kind: MediaKind.movie,
+        year: 2015,
+      ),
+      const MediaTitle(
+        id: 'tv',
+        title: '超能路人甲',
+        kind: MediaKind.series,
+        year: 2026,
+      ),
+      const MediaTitle(
+        id: 'movie',
+        title: '超能路人甲',
+        kind: MediaKind.movie,
+        year: 2026,
+      ),
+      const MediaTitle(
+        id: 'year-title',
+        title: '请回答1988',
+        kind: MediaKind.series,
+        year: 2015,
+      ),
+    ], 'fixture');
+    CloudFile file(String title, String name, {int? episode}) => CloudFile(
+      provider: CloudProvider.baidu,
+      path: '/baidu/影视/$title/$name',
+      group: '/baidu/影视/$title',
+      title: title,
+      season: episode == null ? null : 1,
+      episode: episode,
+    );
+    final results = await db.inferredCloudMatches([
+      file('X 星际穿越（2014）中英双语 4K', 'video.mkv'),
+      file('相同片名', 'video.mkv'),
+      file('【韩剧】超能路人甲', 'S01E01.mkv', episode: 1),
+      file('【韩剧】超能路人甲', 'S01E02.mkv', episode: 2),
+      file('Q请回答1988(2015) 20集已完结 中字', 'S01E01.mkv', episode: 1),
+      file('Q请回答1988(2015) 20集已完结 中字', 'S01E02.mkv', episode: 2),
+    ]);
+    expect(
+      results.values.map((item) => item.id),
+      unorderedEquals(['star', 'tv', 'year-title']),
+    );
+    expect(
+      results.values.firstWhere((item) => item.id == 'star').cover,
+      star.cover,
+    );
+    expect(cleanReleaseName('灵&笼').key, '灵笼');
+    expect(cleanReleaseName('F1：狂飙.飞车（2025）').key, 'f1狂飙飞车');
+    final bracketed = cleanReleaseName('【示例片（2026）】1080P 中字');
+    expect((bracketed.title, bracketed.year), ('示例片', 2026));
+  });
+
+  test('合集主系列、额外分部和重复画质分别统计', () {
+    const movie = MediaTitle(
+      id: 'group',
+      title: '示例电影',
+      kind: MediaKind.movie,
+      totalParts: 5,
+    );
+    CloudFile part(String dir, String name) => CloudFile(
+      provider: CloudProvider.baidu,
+      path: '/baidu/示例电影/$dir/$name',
+      group: '/baidu/示例电影',
+      title: '示例电影',
+    );
+    final files = [
+      for (var i = 1; i <= 7; i++)
+        part('示例电影$i（${2010 + i}）中英双语 4K', 'Example.$i.2160p.mkv'),
+      part('示例电影2（2012）1080P', 'Example.2.1080p.mp4'),
+    ];
+    expect(playGroups(movie, files), hasLength(7));
+    expect(playGroups(movie, files)[1].files, hasLength(2));
+    expect(collectionLabel(movie, files), '全 5 部 · 另 2 部');
+    expect(
+      collectionLabel(movie, [files[0], files[1], files[4], files[5]]),
+      '3/5 部',
+    );
+    expect(
+      collectionLabel(movie, [files[0], part('分支（2023）', 'Spinoff.mkv')]),
+      '已有 2 部',
+    );
+  });
+
+  test('全集数只用于目录对应的剧季', () {
+    const base = MediaTitle(
+      id: 'base',
+      title: '测试剧',
+      kind: MediaKind.series,
+      totalEpisodes: 12,
+    );
+    const season = MediaTitle(
+      id: 's2',
+      title: '测试剧 第二季',
+      kind: MediaKind.series,
+      totalEpisodes: 3,
+    );
+    final files = [
+      for (var i = 1; i <= 2; i++)
+        CloudFile(
+          provider: CloudProvider.baidu,
+          path: '/baidu/测试剧/S02E0$i.mkv',
+          group: '/baidu/测试剧',
+          title: '测试剧',
+          season: 2,
+          episode: i,
+        ),
+    ];
+    expect(collectionLabel(base, files), '已有 2 集');
+    expect(missingEpisodes(base, files), isNull);
+    expect(collectionLabel(season, files), '2/3 集');
+    expect(missingEpisodes(season, files), [3]);
+  });
   test('导出授权用密码解密，错误密码无法读取', () async {
     final data = {'auth': 'fixture-token'};
     final encoded = await encodeConfig(
