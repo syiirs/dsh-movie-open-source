@@ -22,10 +22,9 @@ class Components {
   Future<String> executable(String name, {DownloadProgress? onProgress}) =>
       _requests.putIfAbsent(
         name,
-        () => _install(
-          name,
-          onProgress,
-        ).whenComplete(() => _requests.remove(name)),
+        () => _install(name, onProgress).whenComplete(() {
+          _requests.remove(name);
+        }),
       );
 
   Future<String> _install(String name, DownloadProgress? onProgress) async {

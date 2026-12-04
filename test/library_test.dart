@@ -14,6 +14,7 @@ import 'package:dsh_movie/library/tmdb.dart';
 import 'package:dsh_movie/library/transfers.dart';
 import 'package:dsh_movie/playback/mpv.dart';
 import 'package:dsh_movie/playback/sidecars.dart';
+import 'package:dsh_movie/runtime/components.dart';
 import 'package:dsh_movie/runtime/config_archive.dart';
 import 'package:dsh_movie/runtime/windows_http.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +31,29 @@ CloudFile _file(CloudProvider provider, String name, int episode) => CloudFile(
 );
 
 void main() {
+  test('并发申请同一组件后，下载任务能正常返回并清除记录', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'dsh-component-test-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final name = Platform.environment.containsKey('DSH_FFPROBE_EXE')
+        ? 'mpv'
+        : 'ffprobe';
+    final override = Platform.environment['DSH_${name.toUpperCase()}_EXE'];
+    final revision = 'a' * 64;
+    final exe = File('${directory.path}/$name/$revision/$name.exe');
+    await exe.parent.create(recursive: true);
+    await exe.create();
+    await File('${directory.path}/$name/installed.txt').writeAsString(revision);
+    final components = Components(directory, 'fixture');
+    final first = components.executable(name);
+    expect(identical(first, components.executable(name)), isTrue);
+    final path = await first.timeout(const Duration(seconds: 2));
+    expect(File(path).absolute.uri, File(override ?? exe.path).absolute.uri);
+    final next = components.executable(name);
+    expect(identical(first, next), isFalse);
+    expect(await next.timeout(const Duration(seconds: 2)), path);
+  });
   test('从网盘发布名称匹配有年份和类型限制的目录记录', () async {
     final db = LibraryDatabase(NativeDatabase.memory());
     addTearDown(db.close);
